@@ -2,72 +2,561 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Flappy Santa Audio Visualizer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #182a45 0%, #0b1220 70%);
+            color: #dff7ff;
+            font-family: "Courier New", monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            gap: 16px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 28px;
+            letter-spacing: 2px;
+            color: #5ee7ff;
+            text-shadow: 0 0 12px rgba(94, 231, 255, 0.55);
+            text-align: center;
+        }
+
+        .subtitle {
+            margin: -8px 0 0;
+            font-size: 13px;
+            color: #9ec8dc;
+            text-align: center;
+        }
+
+        .frame {
+            border: 3px solid #3ec8f5;
+            border-radius: 10px;
+            box-shadow: 0 0 28px rgba(56, 217, 255, 0.25), 0 12px 30px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+            background: #101927;
+            max-width: 100%;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            image-rendering: pixelated;
+        }
+
+        .controls {
+            width: 900px;
+            max-width: 100%;
+            background: rgba(15, 25, 42, 0.9);
+            border: 2px solid #2b6f94;
+            border-radius: 10px;
+            padding: 14px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .file-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .upload-btn {
+            background: #1f8fc2;
+            color: #ffffff;
+            border: 2px solid #6be3ff;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s ease, background 0.15s ease;
+        }
+
+        .upload-btn:hover {
+            background: #28a6df;
+            transform: translateY(-1px);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .track-name {
+            font-size: 13px;
+            color: #9be8ff;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        audio {
+            flex: 1;
+            min-width: 240px;
+            height: 36px;
+        }
+
+        .options-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 18px;
+            font-size: 13px;
+            color: #cdeeff;
+            width: 100%;
+            padding-top: 6px;
+            border-top: 1px solid rgba(94, 231, 255, 0.18);
+        }
+
+        .options-row label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            accent-color: #46d8ff;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #7ea7bc;
+            text-align: center;
+        }
+    </style>
 </head>
 <body>
-    <input type="file" id="file" accept="audio/*">
-    <audio id="audio" controls></audio>
-    <canvas id="canvas" width="800" height="300"></canvas>
+    <h1>FLAPPY SANTA AUDIO VISUALIZER</h1>
+    <p class="subtitle">Ice Cave Edition: music powers the icicles and makes Santa fly!</p>
+
+    <div class="frame">
+        <canvas id="canvas" width="900" height="460"></canvas>
+    </div>
+
+    <div class="controls">
+        <div class="file-row">
+            <label class="upload-btn" for="file">Choose Audio (.mp3 / .wav)</label>
+            <input type="file" id="file" accept="audio/*">
+            <span class="track-name" id="trackName">No song loaded</span>
+            <audio id="audio" controls></audio>
+        </div>
+
+        <div class="options-row">
+            <label>
+                <input type="checkbox" id="ceilingToggle" checked>
+                Ceiling icicles
+            </label>
+            <label>
+                <input type="checkbox" id="extrasToggle" checked>
+                Snow, gifts &amp; bell
+            </label>
+            <label>
+                Icicle height:
+                <input type="range" id="sensitivity" min="0.5" max="1.6" step="0.05" value="1.05">
+            </label>
+        </div>
+    </div>
+
+    <div class="hint">Tip: export your own tune from Bosca Ceoil Blue as .wav and drop it in!</div>
 
     <script>
-      const file = document.getElementById("file");     
-const audio = document.getElementById("audio");   
-const canvas = document.getElementById("canvas"); 
-const ctx = canvas.getContext("2d");             
+        const fileInput = document.getElementById("file");
+        const trackName = document.getElementById("trackName");
+        const audio = document.getElementById("audio");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
 
-let audioCtx; 
-let analyzer; 
-let data;     
+        const ceilingToggle = document.getElementById("ceilingToggle");
+        const extrasToggle = document.getElementById("extrasToggle");
+        const sensitivitySlider = document.getElementById("sensitivity");
 
+        // Ostre piksele dla pixel-artu
+        ctx.imageSmoothingEnabled = false;
 
-file.onchange = () => {
-    if (!file.files.length) return;
-    audio.src = URL.createObjectURL(file.files[0]);
-};
+        // --- Ładowanie obrazków z folderu assets ---
+        function loadImage(src) {
+            const img = new Image();
+            img.src = src;
+            return img;
+        }
 
+        function isReady(img) {
+            return img && img.complete && img.naturalWidth > 0;
+        }
 
-audio.onplay = () => {
-    if (!audioCtx) {
-        audioCtx = new AudioContext();
+        const icicleImg = loadImage("assets/icicle.png");
+        const santaImg = loadImage("assets/santa.png");
+        const worldImg = loadImage("assets/world.png");
+        const bellImg = loadImage("assets/bell.png");
+        const giftImgs = [
+            loadImage("assets/gift1.png"),
+            loadImage("assets/gift2.png"),
+            loadImage("assets/gift3.png")
+        ];
 
-        const source = audioCtx.createMediaElementSource(audio);
-        analyzer = audioCtx.createAnalyser();
+        // --- Zmienne audio ---
+        let audioCtx;
+        let analyzer;
+        let data;
 
-        
-        source.connect(analyzer);
-        analyzer.connect(audioCtx.destination);
+        // --- Parametry sceny ---
+        const BAR_COUNT = 28;
+        const BORDER_H = 38;
+        let scrollX = 0;
+        let frameTime = 0;
 
-        
-        analyzer.fftSize = 128;
-        data = new Uint8Array(analyzer.frequencyBinCount);
+        // Płynne wartości dla Mikołaja i dzwonka
+        let santaY = canvas.height / 2;
+        let santaVy = 0;
+        let santaAngle = 0;
+        let prevBass = 0;
+        let lastGiftTime = 0;
+        let bellSwing = 0;
 
-        draw(); // odpalamy rysowanie!
-    }
+        // Płatki śniegu
+        const snowflakes = Array.from({ length: 45 }, () => ({
+            x: Math.random() * canvas.width,
+            y: BORDER_H + Math.random() * (canvas.height - BORDER_H * 2),
+            size: Math.random() < 0.7 ? 3 : 4,
+            speed: 0.6 + Math.random() * 1.4,
+            drift: 0.3 + Math.random() * 0.7
+        }));
 
-    audioCtx.resume();
-};
+        // Latające prezenty przy mocnym basie
+        const gifts = [];
 
+        // --- Wybór pliku ---
+        fileInput.onchange = () => {
+            if (!fileInput.files.length) return;
+            const chosen = fileInput.files[0];
+            audio.src = URL.createObjectURL(chosen);
+            trackName.textContent = chosen.name;
+        };
 
-function draw() {
-    analyzer.getByteFrequencyData(data); 
+        // --- Start analizy przy kliknięciu Play ---
+        audio.onplay = () => {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+                const source = audioCtx.createMediaElementSource(audio);
+                analyzer = audioCtx.createAnalyser();
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height); 
+                source.connect(analyzer);
+                analyzer.connect(audioCtx.destination);
 
-    const barWidth = canvas.width / data.length; 
+                analyzer.fftSize = 128; // 64 pasma częstotliwości
+                analyzer.smoothingTimeConstant = 0.72; // płynniejszy ruch sopli
+                data = new Uint8Array(analyzer.frequencyBinCount);
+            }
+            audioCtx.resume();
+        };
 
-    for (let i = 0; i < data.length; i++) {
-        const height = data[i]; 
+        // --- Funkcje pomocnicze do rysowania ---
+        function drawCaveBackground(speed) {
+            scrollX = (scrollX + speed) % 64;
 
-        ctx.fillRect(
-            i * barWidth,           
-            canvas.height - height, 
-            barWidth - 1,           
-            height                  
-        );
-    }
+            if (isReady(worldImg)) {
+                const tileW = worldImg.width / 3;
+                const tileH = worldImg.height;
+                const drawSize = 64;
 
-    requestAnimationFrame(draw); 
-}
+                // Środkowe ciemne tło jaskini (kafelek nr 1)
+                for (let x = -scrollX; x < canvas.width + drawSize; x += drawSize) {
+                    for (let y = BORDER_H; y < canvas.height - BORDER_H; y += drawSize) {
+                        ctx.drawImage(
+                            worldImg,
+                            tileW, 0, tileW, tileH,
+                            Math.floor(x), Math.floor(y), drawSize, drawSize
+                        );
+                    }
+                }
+
+                // Sufit (kafelek nr 0 z paskiem lodu u dołu)
+                for (let x = -scrollX; x < canvas.width + drawSize; x += drawSize) {
+                    ctx.drawImage(
+                        worldImg,
+                        0, 0, tileW, tileH,
+                        Math.floor(x), 0, drawSize, BORDER_H
+                    );
+                }
+
+                // Podłoga (kafelek nr 0 odbity w pionie)
+                for (let x = -scrollX; x < canvas.width + drawSize; x += drawSize) {
+                    ctx.save();
+                    ctx.translate(Math.floor(x), canvas.height);
+                    ctx.scale(1, -1);
+                    ctx.drawImage(
+                        worldImg,
+                        0, 0, tileW, tileH,
+                        0, 0, drawSize, BORDER_H
+                    );
+                    ctx.restore();
+                }
+            } else {
+                // Zapasowe tło gdyby brakowało world.png
+                ctx.fillStyle = "#101a2a";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = "#18283e";
+                ctx.fillRect(0, 0, canvas.width, BORDER_H);
+                ctx.fillRect(0, canvas.height - BORDER_H, canvas.width, BORDER_H);
+
+                ctx.fillStyle = "#3dd6ff";
+                ctx.fillRect(0, BORDER_H - 4, canvas.width, 4);
+                ctx.fillRect(0, canvas.height - BORDER_H, canvas.width, 4);
+            }
+        }
+
+        function drawIcicle(x, baseY, width, height, flipped) {
+            if (height < 4) return;
+
+            ctx.save();
+            if (flipped) {
+                ctx.translate(x + width / 2, baseY);
+                ctx.scale(1, -1);
+                ctx.translate(-width / 2, 0);
+            } else {
+                ctx.translate(x, baseY - height);
+            }
+
+            if (isReady(icicleImg)) {
+                ctx.drawImage(icicleImg, 0, 0, width, height);
+            } else {
+                // Zapasowy sopel gdyby brakowało icicle.png
+                ctx.fillStyle = "#2ac5ff";
+                ctx.beginPath();
+                ctx.moveTo(width / 2, 0);
+                ctx.lineTo(width, height);
+                ctx.lineTo(0, height);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = "#baf2ff";
+                ctx.beginPath();
+                ctx.moveTo(width / 2, 2);
+                ctx.lineTo(width * 0.62, height);
+                ctx.lineTo(width * 0.42, height);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawSnow(energy) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+            const speedBoost = 1 + energy * 3.2;
+
+            for (const s of snowflakes) {
+                s.x -= s.speed * speedBoost;
+                s.y += s.drift * (0.6 + energy * 1.4);
+
+                if (s.x < -6) s.x = canvas.width + 6;
+                if (s.y > canvas.height - BORDER_H) {
+                    s.y = BORDER_H + 2;
+                    s.x = Math.random() * canvas.width;
+                }
+
+                ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
+            }
+        }
+
+        function spawnGift() {
+            const readyGifts = giftImgs.filter(isReady);
+            if (!readyGifts.length) return;
+            const img = readyGifts[Math.floor(Math.random() * readyGifts.length)];
+
+            gifts.push({
+                img,
+                x: 150,
+                y: santaY,
+                vx: -2.2 - Math.random() * 1.8,
+                vy: -2.8 - Math.random() * 2.2,
+                size: 24,
+                rot: 0,
+                vrot: (Math.random() - 0.5) * 0.14
+            });
+        }
+
+        function updateAndDrawGifts() {
+            for (let i = gifts.length - 1; i >= 0; i--) {
+                const g = gifts[i];
+                g.x += g.vx;
+                g.y += g.vy;
+                g.vy += 0.12;
+                g.rot += g.vrot;
+
+                if (g.x < -40 || g.y > canvas.height + 40) {
+                    gifts.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.translate(g.x, g.y);
+                ctx.rotate(g.rot);
+                ctx.drawImage(g.img, -g.size / 2, -g.size / 2, g.size, g.size);
+                ctx.restore();
+            }
+        }
+
+        function drawSanta(bass, isPlaying) {
+            const targetY = isPlaying
+                ? canvas.height * 0.45 - bass * 95
+                : canvas.height * 0.42 + Math.sin(frameTime * 0.05) * 14;
+
+            const prevY = santaY;
+            santaY += (targetY - santaY) * 0.16;
+            santaVy = santaY - prevY;
+
+            // Lekkie pochylenie jak we Flappy Birdzie
+            const targetAngle = Math.max(-0.45, Math.min(0.45, santaVy * 0.06));
+            santaAngle += (targetAngle - santaAngle) * 0.2;
+
+            // Ograniczamy żeby Mikołaj nie wleciał w sufit ani podłogę
+            santaY = Math.max(BORDER_H + 38, Math.min(canvas.height - BORDER_H - 42, santaY));
+
+            const size = 58 + bass * 10;
+            const santaX = 165;
+
+            ctx.save();
+            ctx.translate(santaX, santaY);
+            ctx.rotate(santaAngle);
+
+            if (isReady(santaImg)) {
+                ctx.drawImage(santaImg, -size / 2, -size / 2, size, size);
+            } else {
+                ctx.fillStyle = "#ff4040";
+                ctx.beginPath();
+                ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawBell(treble) {
+            if (!isReady(bellImg)) return;
+            bellSwing = Math.sin(frameTime * 0.12) * (0.06 + treble * 0.45);
+            const size = 40 + treble * 8;
+
+            ctx.save();
+            ctx.translate(canvas.width - 48, BORDER_H + 14);
+            ctx.rotate(bellSwing);
+            ctx.drawImage(bellImg, -size / 2, 0, size, size);
+            ctx.restore();
+        }
+
+        // --- Główna pętla animacji ---
+        function draw() {
+            frameTime++;
+            ctx.imageSmoothingEnabled = false;
+
+            const isPlaying = analyzer && data && !audio.paused;
+            const barValues = new Array(BAR_COUNT).fill(0);
+
+            let bass = 0;
+            let treble = 0;
+            let energy = 0;
+
+            if (isPlaying) {
+                analyzer.getByteFrequencyData(data);
+
+                // Zbieramy 28 pasm od basów do wysokich tonów
+                for (let i = 0; i < BAR_COUNT; i++) {
+                    const start = Math.floor((i / BAR_COUNT) * 44);
+                    const v1 = data[start] || 0;
+                    const v2 = data[start + 1] || 0;
+                    const norm = (v1 + v2) / 510; // 0..1
+                    barValues[i] = norm;
+                    energy += norm;
+                }
+                energy /= BAR_COUNT;
+
+                // Średni bas (pierwsze 5 pasm) i wysokie tony (ostatnie 8)
+                bass = (data[0] + data[1] + data[2] + data[3] + data[4]) / (5 * 255);
+                let trebleSum = 0;
+                for (let i = 20; i < 36; i++) trebleSum += data[i] || 0;
+                treble = trebleSum / (16 * 255);
+
+                // Wyrzucamy prezent przy wyraźnym uderzeniu basu
+                const now = performance.now();
+                if (extrasToggle.checked && bass > 0.62 && bass - prevBass > 0.08 && now - lastGiftTime > 260) {
+                    spawnGift();
+                    lastGiftTime = now;
+                }
+                prevBass = bass;
+            } else {
+                // Delikatna animacja "oczekiwania" zanim puścisz piosenkę
+                for (let i = 0; i < BAR_COUNT; i++) {
+                    barValues[i] = 0.08 + 0.05 * Math.sin(frameTime * 0.04 + i * 0.45);
+                }
+                prevBass = 0;
+            }
+
+            // 1. Tło jaskini
+            drawCaveBackground(isPlaying ? 1.4 + bass * 3.8 : 0.7);
+
+            // 2. Śnieg
+            if (extrasToggle.checked) {
+                drawSnow(isPlaying ? energy : 0.1);
+            }
+
+            // 3. Sople wizualizera (dół + opcjonalnie góra)
+            const sensitivity = parseFloat(sensitivitySlider.value);
+            const innerHeight = canvas.height - BORDER_H * 2;
+            const slotWidth = canvas.width / BAR_COUNT;
+            const icicleWidth = Math.max(16, slotWidth * 0.85);
+
+            for (let i = 0; i < BAR_COUNT; i++) {
+                const value = barValues[i];
+                const x = i * slotWidth + (slotWidth - icicleWidth) / 2;
+
+                // Dolny sopel
+                const bottomH = Math.min(innerHeight * 0.72, value * innerHeight * 0.68 * sensitivity);
+                drawIcicle(x, canvas.height - BORDER_H, icicleWidth, bottomH, false);
+
+                // Górny sopel (trochę krótszy żeby było miejsce na lot Mikołaja)
+                if (ceilingToggle.checked) {
+                    const topH = Math.min(innerHeight * 0.36, value * innerHeight * 0.34 * sensitivity);
+                    drawIcicle(x, BORDER_H, icicleWidth * 0.9, topH, true);
+                }
+            }
+
+            // 4. Latające prezenty
+            if (extrasToggle.checked) {
+                updateAndDrawGifts();
+            }
+
+            // 5. Flappy Santa
+            drawSanta(bass, isPlaying);
+
+            // 6. Dzwonek w rogu
+            if (extrasToggle.checked) {
+                drawBell(treble);
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        draw();
     </script>
 </body>
 </html>
