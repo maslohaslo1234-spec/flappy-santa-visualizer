@@ -1,5 +1,7 @@
 # Flappy Santa Audio Visualizer
 
+<img width="1172" height="834" alt="image" src="https://github.com/user-attachments/assets/b7914082-182f-4d45-9151-e74c1a54ff5c" />
+
 An audio visualizer built with HTML, CSS, JavaScript, and the Web Audio API for **Hack Club Advent Calendar - Day 8**.
 
 Instead of standard frequency bars, the visualizer turns the ice cave from my Day 2 game **Flappy Santa** into a live music scene using my original pixel-art assets!
