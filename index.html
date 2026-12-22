@@ -107,6 +107,23 @@
             transform: translateY(-1px);
         }
 
+        .demo-btn {
+            background: #22863a;
+            color: #ffffff;
+            border: 2px solid #7ee787;
+            border-radius: 7px;
+            padding: 9px 14px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s ease, background 0.15s ease;
+        }
+
+        .demo-btn:hover {
+            background: #2ea043;
+            transform: translateY(-1px);
+        }
         input[type="file"] {
             display: none;
         }
@@ -236,6 +253,7 @@
         <div class="file-row">
             <label class="upload-btn" for="file">Choose Audio (.mp3 / .wav)</label>
             <input type="file" id="file" accept="audio/*">
+            <button type="button" class="demo-btn" id="demoBtn">Play My Tune</button>
             <span class="track-name" id="trackName">No song loaded</span>
 
             <div class="player">
@@ -251,6 +269,10 @@
             <label>
                 <input type="checkbox" id="ceilingToggle" checked>
                 Ceiling icicles
+            </label>
+            <label>
+                <input type="checkbox" id="loopToggle">
+                Loop
             </label>
             <label>
                 <input type="checkbox" id="extrasToggle" checked>
@@ -281,6 +303,21 @@
         const extrasToggle = document.getElementById("extrasToggle");
         const sensitivitySlider = document.getElementById("sensitivity");
         const switchSantaBtn = document.getElementById("switchSantaBtn");
+        const demoBtn = document.getElementById("demoBtn");
+        const loopToggle = document.getElementById("loopToggle");
+
+        loopToggle.onchange = () => {
+            audio.loop = loopToggle.checked;
+        };
+
+        demoBtn.onclick = () => {
+            audio.src = "assets/new_song.wav";
+            audio.loop = true;
+            loopToggle.checked = true;
+            trackName.textContent = "new_song.wav (loop)";
+            seekBar.value = 0;
+            audio.play();
+        };
 
         // Ostre piksele dla pixel-artu
         ctx.imageSmoothingEnabled = false;
